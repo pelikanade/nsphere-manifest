@@ -59,5 +59,32 @@ Kustomization pointing to its own `resources/` directory in the
 its entry can delete its resources through pruning. Bootstrap changes
 need a separate manual apply.
 
-The HTTP Gateway accepts routes from `default` only. No public issuer,
-DNS records or HTTPS listener are provisioned here.
+The HTTP Gateway accepts routes from `default` only. It has no HTTPS listener.
+
+## Cloudflare DNS-01
+
+Flux waits for cert-manager before installing the `letsencrypt-prod`
+ClusterIssuer. It uses Let's Encrypt production for `nvirellia.im` and
+its subdomains, including wildcards. Certificates in any namespace can
+reference it with `issuerRef.kind: ClusterIssuer` and
+`issuerRef.name: letsencrypt-prod`.
+
+Create a dedicated Cloudflare API token scoped to the `nvirellia.im` zone
+with `Zone - DNS - Edit` and `Zone - Zone - Read`. Store it in the
+`credential` field of `Cloudflare cert-manager` in the `Neko Sphere`
+1Password vault. Once the `cert-manager` namespace exists, run this
+pipeline to install or rotate the token before requesting certificates.
+
+```sh
+set -o pipefail
+secretspec run -P cert-manager --reason "Load Cloudflare DNS-01 token" -- \
+  sh -c 'kubectl -n cert-manager create secret generic cloudflare-dns01 \
+    --from-file=api-token="$CLOUDFLARE_DNS01_TOKEN_FILE" --dry-run=client -o yaml' |
+  secretspec run -P suzume --reason "Install Cloudflare DNS-01 token" -- \
+    kubectl apply --server-side -f -
+secretspec run -P suzume --reason "Check ACME registration" -- \
+  kubectl wait --for=condition=Ready clusterissuer/letsencrypt-prod --timeout=2m
+```
+
+Issuer readiness confirms ACME registration. The first certificate request
+tests Cloudflare access by creating and removing a challenge TXT record.

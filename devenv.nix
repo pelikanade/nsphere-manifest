@@ -12,6 +12,7 @@ let
         }
       )
       {
+        "cert-manager.io/clusterissuer_v1.json" = "sha256-qvQgdTNYmO9YieA3C+yEMlET44hjW+G49yDRFpHN/Lo=";
         "gateway.networking.k8s.io/gateway_v1.json" = "sha256-5P2drvxGXBPOfzyl50PObA6xkl3Lx1wmEfHAiqeg9OI=";
         "helm.toolkit.fluxcd.io/helmrelease_v2.json" =
           "sha256-OS/Era7OlWZSgTn+SZCtT8d+1QYNYH9Y9Ybt00kANf4=";
