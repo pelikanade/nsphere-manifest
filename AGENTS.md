@@ -55,6 +55,24 @@ command and its child processes receive the token. Never print the token,
 export it in the parent shell or assign it to `env.*` in Nix. Nix
 assignments can leave plaintext in the Nix store and shell cache.
 
+## K3s access from the LAN
+
+The `suzume kubeconfig` document in the `Neko Sphere` vault grants cluster
+admin access to `https://10.0.0.21:6443` from `10.0.0.0/24`. Keep the
+original `/etc/rancher/k3s/k3s.yaml` on suzume pointed at loopback.
+
+If `kubectl` is missing, run `nix shell .#nixosConfigurations.suzume.pkgs.kubectl`
+from the repository root. Pipe the document directly to `kubectl` for each
+command to avoid saving credentials or changing the local context.
+
+```sh
+op document get 'suzume kubeconfig' --vault 'Neko Sphere' |
+  kubectl --kubeconfig=/dev/stdin get nodes
+```
+
+Replace `get nodes` with another authorized command that leaves stdin free.
+Never print the kubeconfig or put it in Git, the Nix store or logs.
+
 ## Cloudflare
 
 Run these commands in `terraform/cloudflare` from the devenv shell.
