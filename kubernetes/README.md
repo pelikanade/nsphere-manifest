@@ -55,7 +55,7 @@ secretspec run -P suzume --reason "Check module sync" -- flux get all
 The `nsphere-modules` source selects only `system/*/fluxcd.yaml` and
 `apps/*/fluxcd.yaml` under `kubernetes/`. Each file declares a Flux
 Kustomization pointing to its own `resources/` directory in the
-`flux-system` source. Add a module by following that layout. Removing
+`nsphere-manifest` source. Add a module by following that layout. Removing
 its entry can delete its resources through pruning. Bootstrap changes
 need a separate manual apply.
 
