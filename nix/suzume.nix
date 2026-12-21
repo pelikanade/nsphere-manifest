@@ -76,6 +76,7 @@
   networking = {
     hostName = "suzume";
     domain = "home.arpa";
+    enableIPv6 = false;
     useDHCP = false;
     interfaces.enp3s0.ipv4.addresses = [
       {
