@@ -57,10 +57,12 @@ secretspec run --reason "Preview Cloudflare changes" -- tofu plan
 Review the plan before applying authorized changes with
 `secretspec run --reason "Apply approved Cloudflare changes" -- tofu apply`.
 
-SecretSpec reads `CLOUDFLARE_API_TOKEN` through the system 1Password CLI
-using the repository's `secretspec.toml`. Keep `secretspec.enable` disabled
-in `devenv.yaml` to avoid caching plaintext during Nix evaluation. Pass
-credentials only to the command that needs them. Never print the token.
+`secretspec run` reads `CLOUDFLARE_API_TOKEN` through the system 1Password
+CLI using the repository's `secretspec.toml`. Only the wrapped command and
+its child processes should receive the token. Keep `secretspec.enable`
+disabled in `devenv.yaml` and omit `as_path`. Never print the token, export
+it on shell entry or assign it to `env.*` in Nix. Such assignments can
+leave plaintext in the Nix store and the devenv shell cache.
 Commit `.terraform.lock.hcl` and keep credentials, state and saved plans
 out of Git.
 
