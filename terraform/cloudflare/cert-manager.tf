@@ -11,11 +11,12 @@ data "cloudflare_zones" "nvirellia_im" {
 }
 
 data "cloudflare_account_api_token_permission_groups_list" "all" {
-  account_id = local.nvirellia_zone.account.id
+  account_id = local.nvirellia_account_id
 }
 
 locals {
-  nvirellia_zone = one(data.cloudflare_zones.nvirellia_im.result)
+  nvirellia_zone_id    = data.cloudflare_zones.nvirellia_im.result[0].id
+  nvirellia_account_id = data.cloudflare_zones.nvirellia_im.result[0].account.id
   dns_write_permission_id = one([
     for group in data.cloudflare_account_api_token_permission_groups_list.all.result :
     group.id
@@ -29,7 +30,7 @@ locals {
 }
 
 resource "cloudflare_account_token" "cert_manager" {
-  account_id = local.nvirellia_zone.account.id
+  account_id = local.nvirellia_account_id
   name       = "cert-manager"
 
   policies = [
@@ -44,7 +45,7 @@ resource "cloudflare_account_token" "cert_manager" {
         }
       ]
       resources = jsonencode({
-        "com.cloudflare.api.account.zone.${local.nvirellia_zone.id}" = "*"
+        "com.cloudflare.api.account.zone.${local.nvirellia_zone_id}" = "*"
       })
     },
   ]
