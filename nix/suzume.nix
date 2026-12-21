@@ -89,15 +89,21 @@
       interface = "enp3s0";
     };
     nameservers = [ "10.0.0.3" ];
-    # Cilium forwards pod traffic via the host device and pod veth pairs.
-    firewall.trustedInterfaces = [
-      "cilium_host"
-      "lxc+"
-    ];
-    # Limit HTTP Gateway and K3s API access on the physical interface to the local subnet.
-    firewall.extraCommands = ''
-      iptables -w -A nixos-fw -i enp3s0 -s 10.0.0.0/24 -p tcp -m multiport --dports 80,6443 -j nixos-fw-accept
-    '';
+    firewall = {
+      enable = true;
+      # Cilium routes marked Envoy traffic through loopback, which fails the
+      # firewall's mark-aware reverse path check even in loose mode.
+      checkReversePath = false;
+      # Cilium forwards pod traffic via the host device and pod veth pairs.
+      trustedInterfaces = [
+        "cilium_host"
+        "lxc+"
+      ];
+      # Limit the HTTP Gateway and K3s API to the LAN on the physical interface.
+      extraCommands = ''
+        iptables -w -A nixos-fw -i enp3s0 -s 10.0.0.0/24 -p tcp -m multiport --dports 80,6443 -j nixos-fw-accept
+      '';
+    };
   };
 
   services.prometheus.exporters = {
