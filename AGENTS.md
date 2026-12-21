@@ -79,9 +79,10 @@ for runtime injection. Keep only references and configuration in
 
 Use the system 1Password CLI (`op`) with access to the `Neko Sphere` vault.
 The default profile in the repository's `secretspec.toml` maps
-`CLOUDFLARE_API_TOKEN`, `OP_SERVICE_ACCOUNT_TOKEN` and
-`TF_VAR_state_passphrase` from that vault (`onepassword://Neko Sphere`) for
-OpenTofu. Keep cluster runtime secrets in the separate
+`CLOUDFLARE_API_TOKEN`, `OP_SERVICE_ACCOUNT_TOKEN`,
+`TF_VAR_state_passphrase` and the R2 state credentials
+(`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`) from
+that vault (`onepassword://Neko Sphere`) for OpenTofu. Keep cluster runtime secrets in the separate
 `Neko Sphere Kubernetes` vault.
 
 Use `secretspec run --reason "..." -- <command>` so only the wrapped
@@ -112,9 +113,15 @@ the kubeconfig or put it in Git, the Nix store or logs. Keep the original
 ## Cloudflare
 
 Run these commands in `terraform/cloudflare` from the devenv shell. State
-and plan encryption require the passphrase from SecretSpec during backend
-initialization, planning and apply; use `tofu init -backend=false` for
-offline validation.
+lives encrypted in the `nsphere-tofu-state` R2 bucket, locked with an S3
+lockfile. `r2-state.tf` manages the bucket and its bucket-scoped R2 API
+token. The OpenTofu service account cannot reach the `Neko Sphere` vault, so
+the `OpenTofu R2 State` item there, holding the token's S3 credentials and
+the account's R2 endpoint, is written by hand with `op`. Rotate the token in
+two applies and update the item in between; replacing it in one apply
+breaks the final state write. Backend initialization, planning and apply need
+the R2 credentials and encryption passphrase from SecretSpec; use
+`tofu init -backend=false` for offline validation.
 
 ```sh
 secretspec run --reason "Initialize Cloudflare backend" -- tofu init
