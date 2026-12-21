@@ -57,21 +57,23 @@ assignments can leave plaintext in the Nix store and shell cache.
 
 ## K3s access from the LAN
 
-The `suzume kubeconfig` document in the `Neko Sphere` vault grants cluster
-admin access to `https://10.0.0.21:6443` from `10.0.0.0/24`. Keep the
-original `/etc/rancher/k3s/k3s.yaml` on suzume pointed at loopback.
+Use the `suzume` SecretSpec profile for cluster admin access to
+`https://10.0.0.21:6443` from `10.0.0.0/24`. It reads `suzume-kubeconfig.yaml`
+from the `suzume kubeconfig` document in the `Neko Sphere` vault.
+`inherit = false` keeps the default profile's Cloudflare token out of this
+profile.
 
 If `kubectl` is missing, run `nix shell .#nixosConfigurations.suzume.pkgs.kubectl`
-from the repository root. Pipe the document directly to `kubectl` for each
-command to avoid saving credentials or changing the local context.
+from the repository root. Run each authorized command through SecretSpec.
 
 ```sh
-op document get 'suzume kubeconfig' --vault 'Neko Sphere' |
-  kubectl --kubeconfig=/dev/stdin get nodes
+secretspec run -P suzume --reason "Check K3s node status" -- kubectl get nodes
 ```
 
-Replace `get nodes` with another authorized command that leaves stdin free.
-Never print the kubeconfig or put it in Git, the Nix store or logs.
+With `as_path = true`, `secretspec run` sets `KUBECONFIG` to a temporary
+file path for the command and removes the file on normal exit. Never print
+the kubeconfig or put it in Git, the Nix store or logs. Keep the original
+`/etc/rancher/k3s/k3s.yaml` on suzume pointed at loopback.
 
 ## Cloudflare
 
