@@ -106,32 +106,34 @@
     };
   };
 
-  services.prometheus.exporters = {
-    node = {
-      enable = true;
-      enabledCollectors = [ "systemd" ];
+  services = {
+    prometheus.exporters = {
+      node = {
+        enable = true;
+        enabledCollectors = [ "systemd" ];
+      };
+      smartctl.enable = true;
     };
-    smartctl.enable = true;
-  };
 
-  services.k3s = {
-    enable = true;
-    role = "server";
-    # Cilium provides the CNI, policy enforcement and service routing.
-    extraFlags = [
-      "--flannel-backend=none"
-      "--disable-network-policy"
-      "--disable-kube-proxy"
-      "--disable=traefik"
-    ];
-  };
+    k3s = {
+      enable = true;
+      role = "server";
+      # Cilium provides the CNI, policy enforcement and service routing.
+      extraFlags = [
+        "--flannel-backend=none"
+        "--disable-network-policy"
+        "--disable-kube-proxy"
+        "--disable=traefik"
+      ];
+    };
 
-  services.openssh = {
-    enable = true;
-    settings = {
-      PasswordAuthentication = false;
-      KbdInteractiveAuthentication = false;
-      PermitRootLogin = "prohibit-password";
+    openssh = {
+      enable = true;
+      settings = {
+        PasswordAuthentication = false;
+        KbdInteractiveAuthentication = false;
+        PermitRootLogin = "prohibit-password";
+      };
     };
   };
   users.users.root.openssh.authorizedKeys.keys = [
