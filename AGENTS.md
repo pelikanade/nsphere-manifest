@@ -14,7 +14,8 @@ inputs. The `devenv.*` files configure the local development shell.
   for K3s pod traffic.
 - Use the versions pinned in `flake.lock`. Limit lock changes to intentional
   input updates. Preserve `system.stateVersion` across NixOS upgrades.
-- Do not add flake `checks` or NixOS `assertions`.
+- Keep tests out of declarative configuration. Use `nix flake check` only
+  for linting and configuration validation. Do not add NixOS `assertions`.
 
 ## Commits
 
