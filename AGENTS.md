@@ -24,6 +24,34 @@ inputs. The `devenv.*` files configure the local development shell.
 - Use a single line in the form `scope: message`, for example
   `suzume: enable disk monitoring`. Leave the commit body empty.
 
+## Pre-commit checks
+
+Run `devenv shell` from the repository root in each worktree to install
+the Git hook. Edit `git-hooks.hooks` in `devenv.nix` and re-enter the shell
+to regenerate `.pre-commit-config.yaml`. Keep the generated file out of Git.
+
+`git commit` runs the checks automatically. To run them manually inside
+the shell, choose the command that matches the scope of your changes.
+
+```sh
+prek run                    # Staged changes
+prek run --all-files        # All tracked files
+prek run statix --all-files # One hook
+
+# Check standalone Kubernetes manifests and rendered modules together.
+prek run kubeconform kustomize-build --all-files
+```
+
+`gitleaks` scans only staged changes, even with `--all-files`.
+`kubeconform` checks standalone manifests. `kustomize-build` renders all
+app and system modules on every commit and pipes them through kubeconform.
+The hooks skip the full bootstrap render. To check it locally, run
+`kustomize build --enable-helm kubernetes/bootstrap`.
+
+If a hook fails, fix the issue and review any automatic edits with
+`git diff`. Stage only the intended changes, rerun `prek run` and retry
+the commit.
+
 ## Local verification
 
 Run from the repository root after changing NixOS configuration. Format
