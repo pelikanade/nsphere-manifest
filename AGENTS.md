@@ -43,6 +43,18 @@ nix build --no-link .#nixosConfigurations.suzume.config.system.build.diskoScript
 These commands leave the running host untouched. Report what built and
 which runtime behavior still needs verification.
 
+## 1Password
+
+Use the system 1Password CLI (`op`) with access to the `Neko Sphere` vault.
+The default profile in the repository's `secretspec.toml` maps
+`CLOUDFLARE_API_TOKEN` to the `credential` field of the `Cloudflare OpenTofu`
+item in that vault (`onepassword://Neko Sphere`).
+
+Use `secretspec run --reason "..." -- <command>` so only the wrapped
+command and its child processes receive the token. Never print the token,
+export it in the parent shell or assign it to `env.*` in Nix. Nix
+assignments can leave plaintext in the Nix store and shell cache.
+
 ## Cloudflare
 
 Run these commands in `terraform/cloudflare` from the devenv shell.
@@ -57,12 +69,6 @@ secretspec run --reason "Preview Cloudflare changes" -- tofu plan
 Review the plan before applying authorized changes with
 `secretspec run --reason "Apply approved Cloudflare changes" -- tofu apply`.
 
-`secretspec run` reads `CLOUDFLARE_API_TOKEN` through the system 1Password
-CLI using the repository's `secretspec.toml`. Only the wrapped command and
-its child processes should receive the token. 
-
-Never print the token or assign it to `env.*` in
-Nix. Such assignments can leave plaintext in the Nix store and shell cache.
 Commit `.terraform.lock.hcl` and keep credentials, state and saved plans
 out of Git.
 
