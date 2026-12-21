@@ -43,7 +43,11 @@ nix build --no-link .#nixosConfigurations.suzume.config.system.build.diskoScript
 These commands leave the running host untouched. Report what built and
 which runtime behavior still needs verification.
 
-## 1Password
+## 1Password and SecretSpec
+
+For new or updated secrets, prefer 1Password for storage and SecretSpec
+for runtime injection. Keep only references and configuration in
+`secretspec.toml`, never secret values.
 
 Use the system 1Password CLI (`op`) with access to the `Neko Sphere` vault.
 The default profile in the repository's `secretspec.toml` maps
