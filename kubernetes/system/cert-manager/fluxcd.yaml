@@ -22,6 +22,7 @@ metadata:
 spec:
   dependsOn:
     - name: cert-manager
+    - name: external-secrets-stores
   interval: 10m
   retryInterval: 1m
   timeout: 10m

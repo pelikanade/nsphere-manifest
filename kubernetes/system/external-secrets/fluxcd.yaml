@@ -1,0 +1,37 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: external-secrets
+  namespace: flux-system
+spec:
+  # Wait for the cert-manager namespace (ESO's Role) and controller (webhook TLS).
+  # The DNS-01 issuer is deployed separately after the 1Password store is ready.
+  dependsOn:
+    - name: cert-manager
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  path: ./kubernetes/system/external-secrets/controller
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: nsphere-manifest
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: external-secrets-stores
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: external-secrets
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  path: ./kubernetes/system/external-secrets/stores
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: nsphere-manifest

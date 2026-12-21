@@ -69,30 +69,57 @@ separate manual apply.
 
 The HTTP Gateway accepts routes from `default` only. It has no HTTPS listener.
 
-## Cloudflare DNS-01
+## Bootstrap External Secrets
 
-Flux waits for cert-manager before installing the `letsencrypt-prod`
-ClusterIssuer. It uses Let's Encrypt production for `nvirellia.im` and
-its subdomains, including wildcards. Certificates in any namespace can
-reference it with `issuerRef.kind: ClusterIssuer` and
-`issuerRef.name: letsencrypt-prod`.
+Flux installs cert-manager first. External Secrets Operator (ESO) uses a
+local self-signed Issuer for its webhook so it can start before DNS-01 is
+configured. ESO watches only the `cert-manager` namespace. Its namespaced
+`onepassword` SecretStore uses the 1Password SDK directly.
 
-Create a dedicated Cloudflare API token scoped to the `nvirellia.im` zone
-with `Zone - DNS - Edit` and `Zone - Zone - Read`. Store it in the
-`credential` field of `Cloudflare cert-manager` in the `Neko Sphere`
-1Password vault. Once the `cert-manager` namespace exists, run this
-pipeline to install or rotate the token before requesting certificates.
+1. Create the `Neko Sphere Kubernetes` vault. Store a Cloudflare API token
+   in the `credential` field of `Cloudflare cert-manager`. Grant it
+   `Zone - DNS - Edit` and `Zone - Zone - Read` for `nvirellia.im` only.
+2. Create a 1Password service account with read access only to that vault.
+   Save its token in the `credential` field of `ESO Service Account` in the
+   separate `Neko Sphere` vault. Keep this vault, including the admin
+   kubeconfig and OpenTofu token, inaccessible to the service account.
+3. After Flux creates the `cert-manager` namespace, run the following
+   pipeline to install or rotate the service account token. Repeat it
+   after rebuilding the cluster. Until this Secret exists, the store
+   cannot authenticate and Flux retries the stores module.
 
 ```sh
 set -o pipefail
-secretspec run -P cert-manager --reason "Load Cloudflare DNS-01 token" -- \
-  sh -c 'kubectl -n cert-manager create secret generic cloudflare-dns01 \
-    --from-file=api-token="$CLOUDFLARE_DNS01_TOKEN_FILE" --dry-run=client -o yaml' |
-  secretspec run -P suzume --reason "Install Cloudflare DNS-01 token" -- \
+secretspec run -P external-secrets --reason "Load ESO service account" -- \
+  sh -c 'kubectl -n cert-manager create secret generic onepassword-service-account \
+    --from-file=token="$ESO_SERVICE_ACCOUNT_TOKEN_FILE" --dry-run=client -o yaml' |
+  secretspec run -P suzume --reason "Install ESO service account" -- \
     kubectl apply --server-side -f -
+```
+
+## Cloudflare DNS-01
+
+Once the store is ready, Flux applies the `cloudflare-dns01` ExternalSecret
+and the `letsencrypt-prod` ClusterIssuer. ESO syncs the Cloudflare token
+to the `api-token` key of Secret `cert-manager/cloudflare-dns01` every hour.
+Rotate it by updating the 1Password item. Confirm a successful sync with
+a new `status.refreshTime` before revoking the old token.
+
+Check readiness after Flux has applied the modules. These commands do
+not display Secret values.
+
+```sh
+secretspec run -P suzume --reason "Check 1Password access" -- \
+  kubectl -n cert-manager wait --for=condition=Ready secretstore/onepassword --timeout=2m
+secretspec run -P suzume --reason "Check DNS token sync" -- \
+  kubectl -n cert-manager get externalsecret cloudflare-dns01 \
+    -o 'custom-columns=STATUS:.status.conditions[*].reason,REFRESHED:.status.refreshTime'
 secretspec run -P suzume --reason "Check ACME registration" -- \
   kubectl wait --for=condition=Ready clusterissuer/letsencrypt-prod --timeout=2m
 ```
 
-Issuer readiness confirms ACME registration. The first certificate request
-tests Cloudflare access by creating and removing a challenge TXT record.
+The ExternalSecret should report `SecretSynced`. Issuer readiness confirms
+ACME registration. The first certificate request tests Cloudflare access.
+Certificates in any namespace can reference `issuerRef.kind: ClusterIssuer`
+and `issuerRef.name: letsencrypt-prod` for Let's Encrypt production
+certificates covering `nvirellia.im` and its subdomains, including wildcards.
