@@ -76,13 +76,20 @@ local self-signed Issuer for its webhook so it can start before DNS-01 is
 configured. ESO watches only the `cert-manager` namespace. Its namespaced
 `onepassword` SecretStore uses the 1Password SDK directly.
 
-1. Create the `Neko Sphere Kubernetes` vault. Store a Cloudflare API token
-   in the `credential` field of `Cloudflare cert-manager`. Grant it
-   `Zone - DNS - Edit` and `Zone - Zone - Read` for `nvirellia.im` only.
-2. Create a 1Password service account with read access only to that vault.
-   Save its token in the `credential` field of `ESO Service Account` in the
-   separate `Neko Sphere` vault. Keep this vault, including the admin
-   kubeconfig and OpenTofu token, inaccessible to the service account.
+1. Create the `Neko Sphere Kubernetes` vault and two 1Password service
+   accounts scoped only to it: a read-write account stored in the
+   `credential` field of `OpenTofu Service Account`, and a read-only
+   account stored in the `credential` field of `ESO Service Account`. Save
+   both tokens and the `OpenTofu State Encryption` passphrase (at least 16
+   characters) in the separate `Neko Sphere` vault so cluster workloads
+   cannot read admin or OpenTofu credentials.
+2. Ensure `Cloudflare OpenTofu` in `Neko Sphere` has
+   `Account - Account API Tokens - Edit` and `Zone - Zone - Read`. Run
+   OpenTofu in `terraform/cloudflare` through SecretSpec to create the
+   `nvirellia.im` DNS-01 token (`Zone - DNS - Edit` and `Zone - Zone - Read`)
+   and write it to the `password` field of `Cloudflare cert-manager` in
+   `Neko Sphere Kubernetes`. Do not create that item manually beforehand or
+   1Password will hold duplicate titles.
 3. After Flux creates the `cert-manager` namespace, run the following
    pipeline to install or rotate the service account token. Repeat it
    after rebuilding the cluster. Until this Secret exists, the store
@@ -100,10 +107,12 @@ secretspec run -P external-secrets --reason "Load ESO service account" -- \
 ## Cloudflare DNS-01
 
 Once the store is ready, Flux applies the `cloudflare-dns01` ExternalSecret
-and the `letsencrypt-prod` ClusterIssuer. ESO syncs the Cloudflare token
+and the `letsencrypt-prod` ClusterIssuer. ESO syncs `Cloudflare cert-manager/password`
 to the `api-token` key of Secret `cert-manager/cloudflare-dns01` every hour.
-Rotate it by updating the 1Password item. Confirm a successful sync with
-a new `status.refreshTime` before revoking the old token.
+Rotate the token with `tofu apply -replace=cloudflare_account_token.cert_manager`
+through SecretSpec in `terraform/cloudflare`; OpenTofu creates the replacement
+token, updates 1Password and revokes the old token during apply, so annotate the
+ExternalSecret or wait for the next refresh before requesting certificates.
 
 Check readiness after Flux has applied the modules. These commands do
 not display Secret values.

@@ -79,8 +79,10 @@ for runtime injection. Keep only references and configuration in
 
 Use the system 1Password CLI (`op`) with access to the `Neko Sphere` vault.
 The default profile in the repository's `secretspec.toml` maps
-`CLOUDFLARE_API_TOKEN` to the `credential` field of the `Cloudflare OpenTofu`
-item in that vault (`onepassword://Neko Sphere`).
+`CLOUDFLARE_API_TOKEN`, `OP_SERVICE_ACCOUNT_TOKEN` and
+`TF_VAR_state_passphrase` from that vault (`onepassword://Neko Sphere`) for
+OpenTofu. Keep cluster runtime secrets in the separate
+`Neko Sphere Kubernetes` vault.
 
 Use `secretspec run --reason "..." -- <command>` so only the wrapped
 command and its child processes receive the token. Never print the token,
@@ -109,10 +111,13 @@ the kubeconfig or put it in Git, the Nix store or logs. Keep the original
 
 ## Cloudflare
 
-Run these commands in `terraform/cloudflare` from the devenv shell.
+Run these commands in `terraform/cloudflare` from the devenv shell. State
+and plan encryption require the passphrase from SecretSpec during backend
+initialization, planning and apply; use `tofu init -backend=false` for
+offline validation.
 
 ```sh
-tofu init
+secretspec run --reason "Initialize Cloudflare backend" -- tofu init
 tofu fmt -check
 tofu validate
 secretspec run --reason "Preview Cloudflare changes" -- tofu plan
