@@ -43,6 +43,14 @@ nix build --no-link .#nixosConfigurations.suzume.config.system.build.diskoScript
 These commands leave the running host untouched. Report what built and
 which runtime behavior still needs verification.
 
+## Cloudflare
+
+Use OpenTofu from the devenv shell in `terraform/cloudflare`. Run `tofu init`,
+`tofu fmt -check`, `tofu validate` and `tofu plan`. Review the plan before
+applying authorized changes. Supply `CLOUDFLARE_API_TOKEN` at runtime.
+Commit `.terraform.lock.hcl` and keep credentials, state and saved plans
+out of Git.
+
 ## Remote deployment
 
 Use deploy-rs for updates to installed hosts. Reserve `nixos-anywhere` for
