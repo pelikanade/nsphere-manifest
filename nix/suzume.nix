@@ -89,14 +89,14 @@
       interface = "enp3s0";
     };
     nameservers = [ "10.0.0.3" ];
-    # Allow pod traffic through the host firewall after K3s service routing.
+    # Cilium forwards pod traffic via the host device and pod veth pairs.
     firewall.trustedInterfaces = [
-      "cni0"
-      "flannel.1"
+      "cilium_host"
+      "lxc+"
     ];
-    # Limit K3s API access on the physical interface to the local subnet.
+    # Limit HTTP Gateway and K3s API access on the physical interface to the local subnet.
     firewall.extraCommands = ''
-      iptables -w -A nixos-fw -i enp3s0 -s 10.0.0.0/24 -p tcp --dport 6443 -j nixos-fw-accept
+      iptables -w -A nixos-fw -i enp3s0 -s 10.0.0.0/24 -p tcp -m multiport --dports 80,6443 -j nixos-fw-accept
     '';
   };
 
@@ -111,6 +111,13 @@
   services.k3s = {
     enable = true;
     role = "server";
+    # Cilium provides the CNI, policy enforcement and service routing.
+    extraFlags = [
+      "--flannel-backend=none"
+      "--disable-network-policy"
+      "--disable-kube-proxy"
+      "--disable=traefik"
+    ];
   };
 
   services.openssh = {

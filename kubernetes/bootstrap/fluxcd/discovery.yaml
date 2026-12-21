@@ -1,0 +1,33 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: nsphere-modules
+  namespace: flux-system
+spec:
+  interval: 1m
+  url: https://github.com/pelikanade/nsphere-manifest.git
+  ref:
+    branch: main
+  sparseCheckout:
+    - kubernetes/apps
+    - kubernetes/system
+  ignore: |
+    *
+    !*/
+    !/kubernetes/apps/*/fluxcd.yaml
+    !/kubernetes/system/*/fluxcd.yaml
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: nsphere-modules
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  path: ./
+  prune: true
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: nsphere-modules
