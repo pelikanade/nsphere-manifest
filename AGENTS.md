@@ -47,7 +47,8 @@ which runtime behavior still needs verification.
 
 Use OpenTofu from the devenv shell in `terraform/cloudflare`. Run `tofu init`,
 `tofu fmt -check`, `tofu validate` and `tofu plan`. Review the plan before
-applying authorized changes. Supply `CLOUDFLARE_API_TOKEN` at runtime.
+applying authorized changes. The shell loads `CLOUDFLARE_API_TOKEN` from
+1Password on entry unless it is already set. Never print the token.
 Commit `.terraform.lock.hcl` and keep credentials, state and saved plans
 out of Git.
 
