@@ -1,4 +1,7 @@
 { pkgs, ... }:
 {
-  packages = [ pkgs.nixos-anywhere ];
+  packages = [
+    pkgs.deploy-rs
+    pkgs.nixos-anywhere
+  ];
 }

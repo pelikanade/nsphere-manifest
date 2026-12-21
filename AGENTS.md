@@ -43,6 +43,23 @@ nix build --no-link .#nixosConfigurations.suzume.config.system.build.diskoScript
 These commands leave the running host untouched. Report what built and
 which runtime behavior still needs verification.
 
+## Remote deployment
+
+Use deploy-rs for updates to installed hosts. Reserve `nixos-anywhere` for
+initial installation or an explicitly requested reinstall.
+
+Run from the repository root. The first command copies the profile and
+previews activation on suzume. The second activates it.
+
+```sh
+devenv shell -- deploy .#suzume --dry-activate
+devenv shell -- deploy .#suzume
+```
+
+Target the requested node explicitly. Keep automatic rollback and SSH
+confirmation enabled. After activation, verify a fresh SSH connection,
+`systemctl --failed`, `k3s kubectl get nodes` and the affected services.
+
 ## Host operations
 
 - Keep installer passwords, private keys and cluster tokens out of Git,
