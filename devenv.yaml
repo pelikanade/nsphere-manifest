@@ -3,6 +3,6 @@ inputs:
   nixpkgs:
     url: github:cachix/devenv-nixpkgs/rolling
 
-nixpkgs:
-  permitted_unfree_packages:
-    - 1password-cli
+# Resolve credentials only in `secretspec run` so Nix never evaluates them.
+secretspec:
+  enable: false

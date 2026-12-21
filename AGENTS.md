@@ -45,10 +45,22 @@ which runtime behavior still needs verification.
 
 ## Cloudflare
 
-Use OpenTofu from the devenv shell in `terraform/cloudflare`. Run `tofu init`,
-`tofu fmt -check`, `tofu validate` and `tofu plan`. Review the plan before
-applying authorized changes. The shell loads `CLOUDFLARE_API_TOKEN` from
-1Password on entry unless it is already set. Never print the token.
+Run these commands in `terraform/cloudflare` from the devenv shell.
+
+```sh
+tofu init
+tofu fmt -check
+tofu validate
+secretspec run --reason "Preview Cloudflare changes" -- tofu plan
+```
+
+Review the plan before applying authorized changes with
+`secretspec run --reason "Apply approved Cloudflare changes" -- tofu apply`.
+
+SecretSpec reads `CLOUDFLARE_API_TOKEN` through the system 1Password CLI
+using the repository's `secretspec.toml`. Keep `secretspec.enable` disabled
+in `devenv.yaml` to avoid caching plaintext during Nix evaluation. Pass
+credentials only to the command that needs them. Never print the token.
 Commit `.terraform.lock.hcl` and keep credentials, state and saved plans
 out of Git.
 
