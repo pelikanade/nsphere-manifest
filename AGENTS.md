@@ -1,0 +1,53 @@
+# Neko Sphere
+
+Start with `nix/suzume.nix` for the single-node K3s server. It defines the
+hardware, Disko layout, static network, SSH access and services. Read
+`flake.nix` for the `nixosConfigurations.suzume` entry point and NixOS 26.11
+inputs. The `devenv.*` files configure the local development shell.
+
+## Editing
+
+- Keep each host in `nix/<hostname>.nix`. Register it explicitly in `flake.nix`.
+  Extract a shared module only when multiple hosts need the same policy.
+- Keep disk IDs, interfaces and addresses with the host. Explain unusual
+  settings where they appear. For example, `cni0` and `flannel.1` are trusted
+  for K3s pod traffic.
+- Use the versions pinned in `flake.lock`. Limit lock changes to intentional
+  input updates. Preserve `system.stateVersion` across NixOS upgrades.
+- Do not add flake `checks` or NixOS `assertions`.
+
+## Commits
+
+- Commit completed changes locally when appropriate without asking first.
+  Review the staged diff and keep unrelated edits out of the commit.
+- Use a single line in the form `scope: message`, for example
+  `suzume: enable disk monitoring`. Leave the commit body empty.
+
+## Local verification
+
+Run from the repository root after changing NixOS configuration. Format
+changed Nix files with `nixfmt`. Make new files referenced by the flake
+visible to Git with `git add -N <path>` before building.
+
+```sh
+nix build --no-link .#nixosConfigurations.suzume.config.system.build.toplevel
+```
+
+For disk layout changes, also build the partitioning script locally.
+
+```sh
+nix build --no-link .#nixosConfigurations.suzume.config.system.build.diskoScript
+```
+
+These commands leave the running host untouched. Report what built and
+which runtime behavior still needs verification.
+
+## Host operations
+
+- Keep installer passwords, private keys and cluster tokens out of Git,
+  the Nix store and logs.
+- Only access or change a live host within the scope the user authorized.
+  Before applying network, firewall or SSH changes, identify a recovery path.
+- Running Disko can erase the existing PVE volumes on suzume. Before
+  repartitioning, verify the target disk by ID and confirm the user has
+  authorized erasing its contents.
