@@ -18,14 +18,11 @@ spec:
         name: external-secrets
   values:
     installCRDs: true
-    scopedNamespace: cert-manager
-    scopedRBAC: true
     processClusterPushSecret: false
     processPushSecret: false
     rbac:
       serviceAccountTokenCreate: false
-    # Use cert-manager for webhook TLS so ESO needs no cluster-wide Secret access.
-    # This local issuer works before the Cloudflare token is available.
+    # Issue webhook TLS locally through cert-manager before DNS-01 is available.
     webhook:
       certManager:
         enabled: true

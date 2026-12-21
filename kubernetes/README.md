@@ -73,8 +73,9 @@ The HTTP Gateway accepts routes from `default` only. It has no HTTPS listener.
 
 Flux installs cert-manager first. External Secrets Operator (ESO) uses a
 local self-signed Issuer for its webhook so it can start before DNS-01 is
-configured. ESO watches only the `cert-manager` namespace. Its namespaced
-`onepassword` SecretStore uses the 1Password SDK directly.
+configured. Its `onepassword` ClusterSecretStore uses the 1Password SDK
+directly and serves `ExternalSecret` resources in any namespace from the
+dedicated runtime vault.
 
 1. Create the `Neko Sphere Kubernetes` vault and two 1Password service
    accounts scoped only to it: a read-write account stored in the
@@ -90,7 +91,7 @@ configured. ESO watches only the `cert-manager` namespace. Its namespaced
    and write it to the `password` field of `Cloudflare cert-manager` in
    `Neko Sphere Kubernetes`. Do not create that item manually beforehand or
    1Password will hold duplicate titles.
-3. After Flux creates the `cert-manager` namespace, run the following
+3. After Flux creates the `external-secrets` namespace, run the following
    pipeline to install or rotate the service account token. Repeat it
    after rebuilding the cluster. Until this Secret exists, the store
    cannot authenticate and Flux retries the stores module.
@@ -98,7 +99,7 @@ configured. ESO watches only the `cert-manager` namespace. Its namespaced
 ```sh
 set -o pipefail
 secretspec run -P external-secrets --reason "Load ESO service account" -- \
-  sh -c 'kubectl -n cert-manager create secret generic onepassword-service-account \
+  sh -c 'kubectl -n external-secrets create secret generic onepassword-service-account \
     --from-file=token="$ESO_SERVICE_ACCOUNT_TOKEN_FILE" --dry-run=client -o yaml' |
   secretspec run -P suzume --reason "Install ESO service account" -- \
     kubectl apply --server-side -f -
@@ -119,7 +120,7 @@ not display Secret values.
 
 ```sh
 secretspec run -P suzume --reason "Check 1Password access" -- \
-  kubectl -n cert-manager wait --for=condition=Ready secretstore/onepassword --timeout=2m
+  kubectl wait --for=condition=Ready clustersecretstore/onepassword --timeout=2m
 secretspec run -P suzume --reason "Check DNS token sync" -- \
   kubectl -n cert-manager get externalsecret cloudflare-dns01 \
     -o 'custom-columns=STATUS:.status.conditions[*].reason,REFRESHED:.status.refreshTime'

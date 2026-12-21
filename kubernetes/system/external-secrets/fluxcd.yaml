@@ -4,7 +4,7 @@ metadata:
   name: external-secrets
   namespace: flux-system
 spec:
-  # Wait for the cert-manager namespace (ESO's Role) and controller (webhook TLS).
+  # Wait for cert-manager to issue the local self-signed webhook certificate.
   # The DNS-01 issuer is deployed separately after the 1Password store is ready.
   dependsOn:
     - name: cert-manager
