@@ -2,7 +2,3 @@
 inputs:
   nixpkgs:
     url: github:cachix/devenv-nixpkgs/rolling
-
-# Resolve credentials only in `secretspec run` so Nix never evaluates them.
-secretspec:
-  enable: false

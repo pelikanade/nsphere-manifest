@@ -59,10 +59,10 @@ Review the plan before applying authorized changes with
 
 `secretspec run` reads `CLOUDFLARE_API_TOKEN` through the system 1Password
 CLI using the repository's `secretspec.toml`. Only the wrapped command and
-its child processes should receive the token. Keep `secretspec.enable`
-disabled in `devenv.yaml` and omit `as_path`. Never print the token, export
-it on shell entry or assign it to `env.*` in Nix. Such assignments can
-leave plaintext in the Nix store and the devenv shell cache.
+its child processes should receive the token. 
+
+Never print the token or assign it to `env.*` in
+Nix. Such assignments can leave plaintext in the Nix store and shell cache.
 Commit `.terraform.lock.hcl` and keep credentials, state and saved plans
 out of Git.
 
