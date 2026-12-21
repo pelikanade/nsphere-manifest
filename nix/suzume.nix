@@ -94,6 +94,10 @@
       "cni0"
       "flannel.1"
     ];
+    # Limit K3s API access on the physical interface to the local subnet.
+    firewall.extraCommands = ''
+      iptables -w -A nixos-fw -i enp3s0 -s 10.0.0.0/24 -p tcp --dport 6443 -j nixos-fw-accept
+    '';
   };
 
   services.prometheus.exporters = {
