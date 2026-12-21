@@ -55,10 +55,17 @@ secretspec run -P suzume --reason "Check module sync" -- flux get all
 The `nsphere-modules` source selects only `system/*/fluxcd.yaml` and
 `apps/*/fluxcd.yaml` under `kubernetes/`. Each file declares one or more
 Flux Kustomizations pointing to directories in the `nsphere-manifest`
-source. Most modules use only `resources/`. The cert-manager module also
-uses `issuers/` for resources that depend on the controller and its CRDs.
-Removing a module entry can delete its resources through pruning.
-Bootstrap changes need a separate manual apply.
+source. Group manifests by role within each module. For example,
+`system/cert-manager/controller/` installs cert-manager before Flux applies
+`system/cert-manager/issuers/`. The Gateway lives in `system/cilium/gateways/`.
+The Cilium installation stays in `bootstrap/cilium/`.
+
+The `kustomize-build` hook discovers Kustomize files recursively under
+app and system modules and validates each rendered directory. Add a
+`kustomization.yaml` to each new resource directory and register its
+path in the module's `fluxcd.yaml` for deployment. Removing a module entry
+can delete its resources through pruning. Bootstrap changes need a
+separate manual apply.
 
 The HTTP Gateway accepts routes from `default` only. It has no HTTPS listener.
 
