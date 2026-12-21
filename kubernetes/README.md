@@ -53,11 +53,12 @@ secretspec run -P suzume --reason "Check module sync" -- flux get all
 ```
 
 The `nsphere-modules` source selects only `system/*/fluxcd.yaml` and
-`apps/*/fluxcd.yaml` under `kubernetes/`. Each file declares a Flux
-Kustomization pointing to its own `resources/` directory in the
-`nsphere-manifest` source. Add a module by following that layout. Removing
-its entry can delete its resources through pruning. Bootstrap changes
-need a separate manual apply.
+`apps/*/fluxcd.yaml` under `kubernetes/`. Each file declares one or more
+Flux Kustomizations pointing to directories in the `nsphere-manifest`
+source. Most modules use only `resources/`. The cert-manager module also
+uses `issuers/` for resources that depend on the controller and its CRDs.
+Removing a module entry can delete its resources through pruning.
+Bootstrap changes need a separate manual apply.
 
 The HTTP Gateway accepts routes from `default` only. It has no HTTPS listener.
 

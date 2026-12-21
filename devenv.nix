@@ -68,7 +68,7 @@ in
       files = "^kubernetes/.*\\.ya?ml$";
       excludes = [
         "/(kustomization|values)\\.ya?ml$"
-        "^kubernetes/(apps|system)/[^/]+/resources/"
+        "^kubernetes/(apps|system)/[^/]+/(resources|issuers)/"
       ];
     };
     kustomize-build = {
@@ -81,7 +81,7 @@ in
         pkgs.writeShellScript "validate-modules" ''
           set -eo pipefail
           shopt -s nullglob
-          for dir in kubernetes/{apps,system}/*/resources; do
+          for dir in kubernetes/{apps,system}/*/{resources,issuers}; do
             echo "Checking $dir"
             ${pkgs.kustomize}/bin/kustomize build "$dir" | ${kubeconform}
           done
