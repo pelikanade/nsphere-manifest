@@ -1,0 +1,41 @@
+global:
+  scrape_interval: 30s
+scrape_configs:
+  - job_name: node
+    static_configs:
+      - targets: ["10.0.0.21:9100"]
+        labels:
+          instance: suzume
+  - job_name: smartctl
+    scrape_interval: 1m
+    static_configs:
+      - targets: ["10.0.0.21:9633"]
+        labels:
+          instance: suzume
+  - job_name: kube-state-metrics
+    static_configs:
+      - targets: ["kube-state-metrics:8080"]
+  - job_name: victoriametrics
+    static_configs:
+      - targets: ["localhost:8428"]
+  - job_name: cadvisor
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    authorization:
+      credentials_file: /etc/kubelet/token
+    tls_config:
+      ca_file: /etc/kubelet/ca.crt
+    static_configs:
+      - targets: ["10.0.0.21:10250"]
+        labels:
+          instance: suzume
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: container_(cpu_usage_seconds_total|cpu_cfs_throttled_seconds_total|memory_working_set_bytes|network_(receive|transmit)_bytes_total)
+        action: keep
+      - source_labels: [namespace]
+        regex: ".+"
+        action: keep
+      - source_labels: [__name__, container]
+        regex: "container_(cpu|memory)_.+;(POD)?"
+        action: drop

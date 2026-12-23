@@ -1,0 +1,7 @@
+suzume.json
+Kubernetes / Views / Global, Copyright 2020 David Calvert
+https://github.com/dotdc/grafana-dashboards-kubernetes/blob/master/dashboards/k8s-views-global.json
+Adapted the datasource, selectors, resources, storage and navigation for suzume.
+
+This dashboard is distributed under the Apache License, Version 2.0.
+See LICENSE-APACHE.
