@@ -3,6 +3,7 @@
 
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst";
+    preservation.url = "github:nix-community/preservation";
     deploy-rs = {
       url = "github:serokell/deploy-rs";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -19,14 +20,33 @@
       nixpkgs,
       deploy-rs,
       disko,
+      preservation,
       ...
     }:
     {
       nixosConfigurations.suzume = nixpkgs.lib.nixosSystem {
         modules = [
           disko.nixosModules.disko
+          preservation.nixosModules.default
           ./nix/suzume.nix
         ];
+      };
+
+      nixosConfigurations.edge = nixpkgs.lib.nixosSystem {
+        modules = [
+          disko.nixosModules.disko
+          preservation.nixosModules.default
+          ./nix/edge.nix
+        ];
+      };
+
+      deploy.nodes.edge = {
+        hostname = "203.88.112.220";
+        sshUser = "root";
+        profiles.system = {
+          user = "root";
+          path = deploy-rs.lib.x86_64-linux.activate.nixos self.nixosConfigurations.edge;
+        };
       };
 
       deploy.nodes.suzume = {

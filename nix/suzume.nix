@@ -1,12 +1,18 @@
 { config, modulesPath, ... }:
 {
   imports = [
+    ./server.nix
     (modulesPath + "/installer/scan/not-detected.nix")
   ];
 
   system.stateVersion = "26.11";
   nixpkgs.hostPlatform = "x86_64-linux";
   nixpkgs.config.allowUnfree = true;
+
+  nix.settings.substituters = [
+    "https://mirror.sjtu.edu.cn/nix-channels/store?priority=10"
+    "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store?priority=20"
+  ];
 
   hardware.cpu.amd.updateMicrocode = config.hardware.enableRedistributableFirmware;
   boot = {
@@ -25,11 +31,14 @@
     ];
     initrd.kernelModules = [ "dm-snapshot" ];
     kernelModules = [ "kvm-amd" ];
-    kernel.sysctl = {
-      "net.core.default_qdisc" = "fq";
-      "net.ipv4.tcp_congestion_control" = "bbr";
-    };
-    zswap.enable = true;
+  };
+
+  disko.devices.nodev."/" = {
+    fsType = "tmpfs";
+    mountOptions = [
+      "size=4G"
+      "mode=0755"
+    ];
   };
 
   disko.devices.disk.main = {
@@ -48,12 +57,24 @@
             mountOptions = [ "umask=0077" ];
           };
         };
-        root = {
+        swap = {
+          size = "32G";
+          content.type = "swap";
+        };
+        nix = {
+          size = "96G";
+          content = {
+            type = "filesystem";
+            format = "ext4";
+            mountpoint = "/nix";
+          };
+        };
+        persist = {
           size = "100%";
           content = {
             type = "filesystem";
             format = "xfs";
-            mountpoint = "/";
+            mountpoint = "/persist";
             mountOptions = [ "pquota" ];
           };
         };
@@ -61,12 +82,25 @@
     };
   };
 
-  swapDevices = [
+  preservation.preserveAt."/persist".directories = [
+    "/etc/rancher"
+    "/var/lib/rancher"
     {
-      device = "/swapfile";
-      size = 32 * 1024;
+      directory = "/var/lib/cni";
+      mode = "0700";
+    }
+    {
+      directory = "/var/lib/kubelet";
+      mode = "0750";
     }
   ];
+  systemd.services.k3s.unitConfig.RequiresMountsFor = [
+    "/etc/rancher"
+    "/var/lib/rancher"
+    "/var/lib/kubelet"
+    "/var/lib/cni"
+  ];
+
   systemd.settings.Manager = {
     RuntimeWatchdogSec = "20s";
     RebootWatchdogSec = "30s";
@@ -107,13 +141,7 @@
   };
 
   services = {
-    prometheus.exporters = {
-      node = {
-        enable = true;
-        enabledCollectors = [ "systemd" ];
-      };
-      smartctl.enable = true;
-    };
+    prometheus.exporters.smartctl.enable = true;
 
     k3s = {
       enable = true;
@@ -126,52 +154,5 @@
         "--disable=traefik"
       ];
     };
-
-    openssh = {
-      enable = true;
-      settings = {
-        PasswordAuthentication = false;
-        KbdInteractiveAuthentication = false;
-        PermitRootLogin = "prohibit-password";
-      };
-    };
   };
-  users.users.root.openssh.authorizedKeys.keys = [
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOOz0CMmkGSXv4H77rmrmvadltAlwAZeVimxGoUAfArs"
-  ];
-
-  time.timeZone = "Asia/Shanghai";
-  i18n.defaultLocale = "en_US.UTF-8";
-
-  nix = {
-    channel.enable = false;
-    settings = {
-      experimental-features = [
-        "nix-command"
-        "flakes"
-      ];
-      substituters = [
-        "https://mirror.sjtu.edu.cn/nix-channels/store?priority=10"
-        "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store?priority=20"
-      ];
-      extra-substituters = [ "https://nix-community.cachix.org" ];
-      trusted-public-keys = [
-        "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-      ];
-      trusted-users = [ "@wheel" ];
-    };
-    gc = {
-      automatic = true;
-      dates = "weekly";
-      options = "--delete-older-than 30d";
-    };
-  };
-
-  documentation = {
-    man.enable = false;
-    dev.enable = false;
-    doc.enable = false;
-    nixos.enable = false;
-  };
-  fonts.fontconfig.enable = false;
 }
