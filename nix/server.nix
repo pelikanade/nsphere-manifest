@@ -59,6 +59,17 @@
   time.timeZone = "Asia/Shanghai";
   i18n.defaultLocale = "en_US.UTF-8";
 
+  systemd.timers.daily-reboot = {
+    description = "Reboot daily at 05:00 local time";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "*-*-* 05:00:00";
+      AccuracySec = "1s";
+      Persistent = false;
+      Unit = "reboot.target";
+    };
+  };
+
   nix = {
     channel.enable = false;
     settings = {
