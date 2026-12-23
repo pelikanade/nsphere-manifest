@@ -1,4 +1,13 @@
-{ modulesPath, ... }:
+{
+  config,
+  modulesPath,
+  utils,
+  ...
+}:
+let
+  rootDevice = config.fileSystems."/".device;
+  rootDeviceUnit = "${utils.escapeSystemdPath rootDevice}.device";
+in
 {
   imports = [
     ./server.nix
@@ -10,6 +19,36 @@
 
   boot = {
     initrd.availableKernelModules = [ "sd_mod" ];
+    # Make the root disposable without using RAM for the filesystem.
+    # The initrd can revisit sysroot.mount while switching to stage 2.
+    initrd.systemd.services.renew-root = {
+      description = "Recreate the edge root subvolume before mounting it";
+      requiredBy = [ "sysroot.mount" ];
+      before = [ "sysroot.mount" ];
+      requires = [ rootDeviceUnit ];
+      after = [ rootDeviceUnit ];
+      unitConfig = {
+        DefaultDependencies = false;
+        ConditionPathIsMountPoint = "!/sysroot";
+        # Append edge.keep-root in GRUB for a maintenance boot.
+        ConditionKernelCommandLine = "!edge.keep-root";
+      };
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = [
+          "/bin/mount --mkdir -t btrfs -o subvolid=5 ${rootDevice} /run/btrfs"
+          "/bin/btrfs subvolume show /run/btrfs/nix"
+          "/bin/btrfs subvolume show /run/btrfs/persist"
+          # A power loss after deletion may leave no rootfs. Creation
+          # must succeed, so an existing root can never silently be reused.
+          "-/bin/btrfs subvolume delete --recursive /run/btrfs/rootfs"
+          "/bin/btrfs subvolume create /run/btrfs/rootfs"
+          "/bin/umount /run/btrfs"
+        ];
+      };
+    };
+
     loader.grub = {
       enable = true;
       configurationLimit = 5;
