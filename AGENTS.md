@@ -7,6 +7,8 @@ inputs. The `devenv.*` files configure the local development shell.
 
 ## Editing
 
+- Write all repository content in English, including documentation, code
+  comments, configuration descriptions, dashboard text and commit messages.
 - Keep each host in `nix/<hostname>.nix`. Register it explicitly in `flake.nix`.
   Extract a shared module only when multiple hosts need the same policy.
 - Keep disk IDs, interfaces and addresses with the host. Explain unusual
