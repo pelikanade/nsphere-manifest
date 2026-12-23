@@ -18,6 +18,8 @@ let
         "external-secrets.io/externalsecret_v1.json" =
           "sha256-djSqcRmXxQ6VKXC8FJ+tSyrJ4fvJAEe8Q+KOjCaC1XA=";
         "gateway.networking.k8s.io/gateway_v1.json" = "sha256-5P2drvxGXBPOfzyl50PObA6xkl3Lx1wmEfHAiqeg9OI=";
+        "gateway.networking.k8s.io/httproute_v1.json" =
+          "sha256-ShWfoS2uKy1ftGFEnVNolSXqBFxlNXMg0Usx8mch/GU=";
         "helm.toolkit.fluxcd.io/helmrelease_v2.json" =
           "sha256-OS/Era7OlWZSgTn+SZCtT8d+1QYNYH9Y9Ybt00kANf4=";
         "kustomize.toolkit.fluxcd.io/kustomization_v1.json" =
@@ -26,6 +28,8 @@ let
           "sha256-hI0dofCopPqL+NBnrcjdz5o5Q8ekaIE3nq0dsuVCfYo=";
         "source.toolkit.fluxcd.io/helmrepository_v1.json" =
           "sha256-NlQnjjUVAWkwwsqNvQBVyUSoEXb2JjdWhkZ2PRRSFds=";
+        "source.toolkit.fluxcd.io/ocirepository_v1.json" =
+          "sha256-UnZCzLzbQzWfGOg9kG9h0RwhlepAPHsRQp8v5uHDWz8=";
       }
   );
   kubeconform = pkgs.writeShellScript "validate-manifests" ''

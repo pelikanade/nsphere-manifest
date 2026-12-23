@@ -1,0 +1,35 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cloudflare-tunnel
+  namespace: cloudflare-tunnel-system
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: cloudflare-tunnel
+  install:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+  valuesFrom:
+    - kind: Secret
+      name: cloudflare-connector
+      valuesKey: tunnel-id
+      targetPath: gatewayClassConfig.tunnelID
+  values:
+    fullnameOverride: cloudflare-tunnel
+    gatewayClassConfig:
+      create: true
+      cloudflareCredentialsSecretRef:
+        name: cloudflare-controller
+        namespace: cloudflare-tunnel-system
+    proxy:
+      replicas: 1
+      # UDP/7844 times out on suzume's uplink.
+      tunnel:
+        protocol: http2
+      tunnelTokenSecretRef:
+        name: cloudflare-connector
