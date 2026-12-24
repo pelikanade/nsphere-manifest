@@ -1,3 +1,4 @@
+{ config, ... }:
 {
   fileSystems."/persist".neededForBoot = true;
 
@@ -28,9 +29,6 @@
       ];
     };
   };
-  # The machine ID is already backed by the persistent file in the initrd.
-  systemd.suppressedSystemUnits = [ "systemd-machine-id-commit.service" ];
-
   boot = {
     kernel.sysctl = {
       "net.core.default_qdisc" = "fq";
@@ -59,14 +57,28 @@
   time.timeZone = "Asia/Shanghai";
   i18n.defaultLocale = "en_US.UTF-8";
 
-  systemd.timers.daily-reboot = {
-    description = "Reboot daily at 05:00 local time";
-    wantedBy = [ "timers.target" ];
-    timerConfig = {
-      OnCalendar = "*-*-* 05:00:00";
-      AccuracySec = "1s";
-      Persistent = false;
-      Unit = "reboot.target";
+  systemd = {
+    # The machine ID is already backed by the persistent file in the initrd.
+    suppressedSystemUnits = [ "systemd-machine-id-commit.service" ];
+
+    # A timer that starts reboot.target directly allows late sysfs jobs to
+    # cancel shutdown. systemctl submits the reboot as an irreversible job.
+    services.daily-reboot = {
+      description = "Request a system reboot";
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${config.systemd.package}/bin/systemctl --no-block reboot";
+      };
+    };
+
+    timers.daily-reboot = {
+      description = "Reboot daily at 05:00 local time";
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "*-*-* 05:00:00";
+        AccuracySec = "1s";
+        Persistent = false;
+      };
     };
   };
 
