@@ -20,10 +20,10 @@ spec:
           automountServiceAccountToken: false
           securityContext:
             runAsNonRoot: true
-            runAsUser: 991
+            # Redis writes mode 0600 snapshots. Read them as their owner.
+            runAsUser: 999
             runAsGroup: 991
             fsGroup: 991
-            supplementalGroups: [999]
             seccompProfile:
               type: RuntimeDefault
           containers:
