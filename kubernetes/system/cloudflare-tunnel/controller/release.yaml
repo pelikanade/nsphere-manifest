@@ -27,7 +27,9 @@ spec:
         name: cloudflare-controller
         namespace: cloudflare-tunnel-system
     proxy:
-      replicas: 1
+      # A ready proxy can lose all edge connections during reconnect backoff.
+      # Keep independent connectors for the shared Misskey and Grafana tunnel.
+      replicas: 3
       # UDP/7844 times out on suzume's uplink.
       tunnel:
         protocol: http2
