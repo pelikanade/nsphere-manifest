@@ -130,9 +130,23 @@ handshake, inbound bytes or echo reply. There was no live BGP session or
 route exchange. SSH, host routes, systemd units, node readiness, Cilium,
 Flux, all three tunnel proxies, Grafana and Misskey passed their checks.
 
+## Direct eBGP commissioning on 2026-12-28
+
+Flux revision `498930a` established the MD5-protected session with
+AS4242422790 on sh01. The IPv6 channel received one update, imported
+`fddd:3e7b:1f01::/48` with AS path `4242422790` and exported nothing.
+The Pod kernel selected `fdec:a476:db6e::1` as source for the imported
+route. TCP port 179 listened only on the local interconnect address.
+The peer answered all three IPv6 probes after the session settled.
+
+The second stage enables only `fdec:a476:db6e::/48` from `owned`.
+The router is recreated on configuration changes. Recheck the handshake,
+session, imported route and export table after each rollout.
+
 ## Rollback
 
-First set `ANNOUNCE = false` and verify zero exports. To disable the
+First revert the announcement change to restore the export policy from
+`498930a` (`ANNOUNCE = false`) and verify zero exports. To disable the
 neighbor, restore the dn42 module from `d7f8e84` and push a signed revert
 on main. Flux recreates the router with the interconnect address back on
 dummy0, a host route on wg0 and only the peer /128 in AllowedIPs. Verify
