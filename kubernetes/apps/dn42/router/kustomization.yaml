@@ -10,5 +10,6 @@ configMapGenerator:
   - name: router
     files:
       - start.sh
+      - md5.awk
       - filter.nft
       - bird.conf

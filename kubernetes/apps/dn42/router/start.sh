@@ -1,5 +1,13 @@
 #!/bin/sh
 set -eu
+umask 077
+ulimit -c 0
+
+# /run is memory-backed. Never reuse an old include after a failed render.
+LC_ALL=C awk -f /config/md5.awk /identity/bgp-md5 > /run/asai-md5.conf || {
+    echo "Missing or invalid Asai TCP MD5 credential" >&2
+    exit 1
+}
 
 peer='pWXSDXDMtr8T7Brzv3ceA5OwcpO/WUhHRtt95lwbtX0='
 host=sh01.dn42.asai.network.

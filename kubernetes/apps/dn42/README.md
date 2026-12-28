@@ -21,14 +21,25 @@ drops forwarding, and limits tunnel input to BGP and ICMPv6.
   Resolve `sh01.dn42.asai.network` every minute over IPv4 and initiate
   outbound UDP 53001 with a 25-second keepalive. MTU 1280 fits the Pod's
   1450-byte path. The host and Cilium remain IPv4-only.
-- ESO mounts the password field of `dn42 Asai WireGuard` from the
-  `Neko Sphere Kubernetes` vault. Derive the public key in the repository
-  root with the isolated SecretSpec profile. Coordinate any rotation with
-  the peer, wait for ESO to refresh, then recreate the Pod to load the key.
+- ESO reads two independent `password` fields in the
+  `Neko Sphere Kubernetes` vault. `dn42 Asai WireGuard` supplies the
+  tunnel identity and `dn42 Asai BGP TCP MD5` supplies the shared BGP
+  password. Only exchange the latter privately with the verified peer.
+  Derive the WireGuard public key with the isolated SecretSpec profile.
 
 ```sh
 secretspec run -P dn42 --reason "Derive Asai WireGuard public key" -- sh -c 'wg pubkey < "$WG_PRIVATE_KEY_FILE"'
 ```
+
+Both Secret files are required and mounted read-only with mode 0400.
+Use exactly 48 random ASCII letters and digits without a newline for TCP
+MD5. Before setting up the tunnel, the entrypoint rejects malformed input
+and writes a mode 0600 password directive to memory-backed
+`/run/asai-md5.conf`. The Asai template requires this include and
+[TCP MD5 authentication](https://bird.nic.cz/doc/bird-2.20.1.html#bgp).
+Never dump the Secret, include or socket authentication state. Coordinate
+rotations with the peer, wait for ESO to refresh and recreate the Pod.
+The running BIRD process does not reload the projected key automatically.
 
 ## Image
 
@@ -46,9 +57,11 @@ ssh root@10.0.0.21 'k3s ctr images import -' < "$image"
 ## Activation and checks
 
 The BGP template is inactive, the ROA table is empty and export is off.
-Confirm the sh01 ASN, IPv6 unicast and dummy host-route transport with
-the operator before instantiating a neighbor. Verify each remote route6
-and origin in the registry. Add exact ROAs to `approved`, extend WireGuard
+Confirm the sh01 ASN, IPv6 unicast, TCP MD5 exchange and direct versus
+multihop transport for the dummy /128s with the operator before creating
+a neighbor from `asai_peer`. The staged multihop setting is only tested
+in isolation. Verify each remote route6 and origin in the registry.
+Add exact ROAs to `approved`, extend WireGuard
 AllowedIPs only with those remote prefixes and check import with export
 still off. Use the [dn42 BIRD guidance](https://dn42.dev/howto/Bird2)
 and verify the source, first AS, next hop and kernel routes. The filter
@@ -76,7 +89,27 @@ and `show route export asai` through the same BIRD socket. Expect Established,
 only approved imports and exactly one local /48 export. Check the peer's
 view as well.
 
-## Acceptance on 2026-12-28
+## Isolated TCP MD5 check
+
+Run from the repository root on Linux with unprivileged user namespaces.
+The script requires an empty network namespace. It runs two BIRD instances
+on distinct loopback addresses, generates disposable credentials in tmpfs
+and needs no vault, live tunnel or cluster access.
+
+```sh
+nix shell .#nixosConfigurations.suzume.pkgs.{bird2,iproute2,gawk,coreutils,util-linux} \
+  -c unshare -Urn sh kubernetes/apps/dn42/test-md5.sh
+```
+
+On suzume the same check passed in the pinned image in a disposable
+container without CNI. Wrong and unsigned attempts incremented
+`TCPMD5Failure` and `TCPMD5NotFound`, respectively. Matching credentials
+established IPv6 eBGP. The receiver saw no exports with the gate closed.
+Opening it in the lab sent only the owned /48, despite a default,
+a more specific route and an unrelated /48. Moving the exact prefix
+to another protocol withdrew it.
+
+## Initial WireGuard acceptance on 2026-12-28
 
 Two temporary Pods limited to each other's UDP port established WireGuard
 and IPv6 eBGP with disposable keys and a simulated remote AS. Full 1280-byte
@@ -94,6 +127,11 @@ route exchange. SSH, host routes, systemd units, node readiness, Cilium,
 Flux, all three tunnel proxies, Grafana and Misskey passed their checks.
 
 ## Rollback
+
+To undo just the MD5 rollout, revert the router change first and let Flux
+restore the previous Pod with both keys still available. Then revert the
+ESO addition in `6e19b6d`. Keep both 1Password items. Check the WireGuard
+identity, endpoint and counters, inactive BGP and unchanged host routes.
 
 For an immediate stop, suspend reconciliation and scale down the router
 inside the suzume SecretSpec shell.

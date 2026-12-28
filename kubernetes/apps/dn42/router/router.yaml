@@ -77,6 +77,11 @@ spec:
           secret:
             secretName: asai
             defaultMode: 256  # 0400
+            items:
+              - key: private-key
+                path: private-key
+              - key: bgp-md5
+                path: bgp-md5
         - name: run
           emptyDir:
             medium: Memory
