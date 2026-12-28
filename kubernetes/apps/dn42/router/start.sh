@@ -24,13 +24,14 @@ done
 
 ip link add dummy0 type dummy
 ip link set dummy0 up
-ip -6 address add "$local_ip/128" dev dummy0 nodad
 ip -6 address add fdec:a476:db6e::1/128 dev dummy0 nodad
 ip link add wg0 type wireguard
 wg set wg0 private-key /identity/private-key listen-port 53001 2>/dev/null
-wg set wg0 peer "$peer" allowed-ips "$remote/128" persistent-keepalive 25
+# BIRD installs the remote /48 only while the approved route is present.
+wg set wg0 peer "$peer" allowed-ips "$remote/128,fddd:3e7b:1f01::/48" persistent-keepalive 25
 ip link set wg0 mtu 1280 up
-ip -6 route add "$remote/128" dev wg0 src "$local_ip"
+# A host route alone does not tell BIRD that this neighbor is on-link.
+ip -6 address add "$local_ip" peer "$remote/128" dev wg0 nodad
 
 # Only use the IPv4 underlay. Keep the last endpoint on transient DNS errors.
 refresh() {

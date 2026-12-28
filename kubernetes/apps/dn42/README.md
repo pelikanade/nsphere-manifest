@@ -16,8 +16,11 @@ drops forwarding, and limits tunnel input to BGP and ICMPv6.
   permits only `fdec:a476:db6e::/48` with maximum length 48. The router
   uses `fdec:a476:db6e::1/128`. Leave `fdec:a476:db6e:53::1` reserved for
   `ns1.noa.dn42`. The BGP router ID is a local identifier only.
-- Use `fd42:2790::e833:1/128` on dummy0 and a host route to the peer
-  `fd42:2790::e833:0/128` on wg0. Neither is an advertised prefix.
+- Set `fd42:2790::e833:1` with peer `fd42:2790::e833:0/128` on wg0.
+  Linux installs a connected peer route that BIRD recognizes for direct
+  eBGP. A standalone host route with the local address on dummy0 did not
+  provide this adjacency. Keep only the service /128 on dummy0. Neither
+  interconnect address is advertised.
   Resolve `sh01.dn42.asai.network` every minute over IPv4 and initiate
   outbound UDP 53001 with a 25-second keepalive. MTU 1280 fits the Pod's
   1450-byte path. The host and Cilium remain IPv4-only.
@@ -35,7 +38,7 @@ Both Secret files are required and mounted read-only with mode 0400.
 Use exactly 48 random ASCII letters and digits without a newline for TCP
 MD5. Before setting up the tunnel, the entrypoint rejects malformed input
 and writes a mode 0600 password directive to memory-backed
-`/run/asai-md5.conf`. The Asai template requires this include and
+`/run/asai-md5.conf`. The Asai session requires this include and
 [TCP MD5 authentication](https://bird.nic.cz/doc/bird-2.20.1.html#bgp).
 Never dump the Secret, include or socket authentication state. Coordinate
 rotations with the peer, wait for ESO to refresh and recreate the Pod.
@@ -56,18 +59,18 @@ ssh root@10.0.0.21 'k3s ctr images import -' < "$image"
 
 ## Activation and checks
 
-The BGP template is inactive, the ROA table is empty and export is off.
-Confirm the sh01 ASN, IPv6 unicast, TCP MD5 exchange and direct versus
-multihop transport for the dummy /128s with the operator before creating
-a neighbor from `asai_peer`. The staged multihop setting is only tested
-in isolation. Verify each remote route6 and origin in the registry.
-Add exact ROAs to `approved`, extend WireGuard
-AllowedIPs only with those remote prefixes and check import with export
-still off. Use the [dn42 BIRD guidance](https://dn42.dev/howto/Bird2)
-and verify the source, first AS, next hop and kernel routes. The filter
-accepts only directly originated, approved IPv6 routes, with limits of
-16 imports and 4096 received. Recheck the local registry objects before
-setting `ANNOUNCE` to true. Only the static owned /48 may leave.
+The sh01 neighbor runs direct IPv6 unicast eBGP with strict binding to
+`[fd42:2790::e833:1]:179`. [AS4242422790](https://explorer.dn42.dev/api/registry/aut-num/AS4242422790)
+has one [route6](https://explorer.dn42.dev/api/registry/route6/fddd:3e7b:1f01::_48).
+Only `fddd:3e7b:1f01::/48` with a single AS4242422790 in the path can
+pass the local ROA check and reach the Pod kernel. WireGuard AllowedIPs
+cover this prefix and the peer /128. Limits are 4096 received, 16 imported
+and one exported. No other peer, address family or forwarding is enabled.
+
+Start with `ANNOUNCE = false`. Require an established session, the expected
+AS and IPv6 channel, a valid imported /48 via wg0 and zero exports. Recheck
+both registry objects before enabling export in a separate change. The
+outbound filter admits only the static owned /48 when enabled.
 
 Run cluster checks inside a `secretspec run -P suzume` shell. Readiness
 checks local DNS resolution and BIRD. Check actual connectivity separately.
@@ -75,39 +78,40 @@ checks local DNS resolution and BIRD. Check actual connectivity separately.
 ```sh
 flux get kustomizations
 kubectl -n dn42 get externalsecret,pods
-kubectl -n dn42 exec deploy/router -- wg show wg0 public-key
-kubectl -n dn42 exec deploy/router -- wg show wg0 latest-handshakes
-kubectl -n dn42 exec deploy/router -- wg show wg0 transfer
+kubectl -n dn42 exec deploy/router -- wg show wg0 latest-handshakes | cut -f2
+kubectl -n dn42 exec deploy/router -- wg show wg0 transfer | cut -f2-
 kubectl -n dn42 exec deploy/router -- ping -6 -c 3 -W 2 fd42:2790::e833:0
 kubectl -n dn42 exec deploy/router -- ip -6 route
 kubectl -n dn42 exec deploy/router -- birdc -s /run/bird.ctl show protocols
 ```
 
 After activation, verify a recent handshake and increasing counters in both
-directions. Check `show protocols all asai`, `show route protocol asai`
-and `show route export asai` through the same BIRD socket. Expect Established,
-only approved imports and exactly one local /48 export. Check the peer's
-view as well.
+directions. Check `show protocols all asai`, `show route protocol asai all`,
+`show route filtered protocol asai count` and
+`show route export table asai.ipv6 all` through the same BIRD socket.
+The export table should be empty while closed and contain only the local
+/48 when open. Check the peer's view separately.
 
 ## Isolated TCP MD5 check
 
 Run from the repository root on Linux with unprivileged user namespaces.
-The script requires an empty network namespace. It runs two BIRD instances
-on distinct loopback addresses, generates disposable credentials in tmpfs
-and needs no vault, live tunnel or cluster access.
+The script requires an empty network namespace and kernel WireGuard.
+It connects two isolated namespaces over a loopback underlay, runs BIRD
+with only NET_ADMIN, and generates disposable credentials in tmpfs.
+It needs no vault, live tunnel or cluster access.
 
 ```sh
-nix shell .#nixosConfigurations.suzume.pkgs.{bird2,iproute2,gawk,coreutils,util-linux} \
+nix shell .#nixosConfigurations.suzume.pkgs.{bird2,iproute2,gawk,coreutils,util-linux,wireguard-tools,nftables} \
   -c unshare -Urn sh kubernetes/apps/dn42/test-md5.sh
 ```
 
-On suzume the same check passed in the pinned image in a disposable
-container without CNI. Wrong and unsigned attempts incremented
+Wrong and unsigned attempts incremented
 `TCPMD5Failure` and `TCPMD5NotFound`, respectively. Matching credentials
 established IPv6 eBGP. The receiver saw no exports with the gate closed.
 Opening it in the lab sent only the owned /48, despite a default,
 a more specific route and an unrelated /48. Moving the exact prefix
-to another protocol withdrew it.
+to another protocol withdrew it. Of seven incoming samples only the exact
+approved /48 reached the kernel. An extra AS in its path withdrew it.
 
 ## Initial WireGuard acceptance on 2026-12-28
 
@@ -127,6 +131,13 @@ route exchange. SSH, host routes, systemd units, node readiness, Cilium,
 Flux, all three tunnel proxies, Grafana and Misskey passed their checks.
 
 ## Rollback
+
+First set `ANNOUNCE = false` and verify zero exports. To disable the
+neighbor, restore the dn42 module from `d7f8e84` and push a signed revert
+on main. Flux recreates the router with the interconnect address back on
+dummy0, a host route on wg0 and only the peer /128 in AllowedIPs. Verify
+that BGP is absent, the remote /48 is gone and the tunnel still works.
+This keeps the same image and both credentials.
 
 To undo just the MD5 rollout, revert the router change first and let Flux
 restore the previous Pod with both keys still available. Then revert the
