@@ -7,6 +7,8 @@ spec:
     app: misskey
   ports:
     - name: http
+      # The tunnel proxy strips Upgrade on ports without this hint.
+      appProtocol: kubernetes.io/ws
       port: 3000
 ---
 apiVersion: apps/v1

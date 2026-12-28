@@ -25,9 +25,17 @@ use a separate generated password for the first account. Verify administrator
 login, closed registration, Drive upload and a backup before adding the
 public entry. Do not set up another account when restoring a server.
 
+The server uses federation mode `all`. New installations default to
+`none`, which returns 403 for WebFinger and ActivityPub. After creating
+the administrator, select full federation in the control panel and
+confirm that public registration remains disabled. Set federation back
+to `none` to disable discovery and federation. On recovery, confirm
+the setting before restoring public access.
+
 The public module admits only the Cloudflare Tunnel proxy on port 3000.
 The tunnel terminates HTTPS and forwards the entire hostname, including
-WebSocket upgrades, uploads, WebFinger and ActivityPub. Keep API requests
+WebSocket upgrades, uploads, WebFinger and ActivityPub. Keep
+`appProtocol: kubernetes.io/ws` on the shared HTTP port. Keep API requests
 uncached. The application upload limit is 80 MiB. PostgreSQL has a
 ClusterIP only. The Gateway admits routes from monitoring and misskey.
 
