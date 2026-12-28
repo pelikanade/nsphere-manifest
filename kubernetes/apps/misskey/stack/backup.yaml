@@ -20,12 +20,31 @@ spec:
           automountServiceAccountToken: false
           securityContext:
             runAsNonRoot: true
-            # Redis writes mode 0600 snapshots. Read them as their owner.
-            runAsUser: 999
+            runAsUser: 991
             runAsGroup: 991
             fsGroup: 991
             seccompProfile:
               type: RuntimeDefault
+          # Redis and Drive both write mode 0600 files under different UIDs.
+          # Share just the frozen RDB with the backup process via the pod group.
+          initContainers:
+            - name: snapshot
+              image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+              securityContext:
+                runAsUser: 999
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+              command:
+                - sh
+                - -ec
+                - umask 027; cat /queue/dump.rdb > /snapshot/dump.rdb
+              volumeMounts:
+                - name: queue
+                  mountPath: /queue
+                  readOnly: true
+                - name: snapshot
+                  mountPath: /snapshot
           containers:
             - name: backup
               image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
@@ -53,13 +72,15 @@ spec:
                 - name: files
                   mountPath: /files
                   readOnly: true
-                - name: queue
+                - name: snapshot
                   mountPath: /queue
                   readOnly: true
                 - name: scripts
                   mountPath: /scripts
                   readOnly: true
           volumes:
+            - name: snapshot
+              emptyDir: {}
             - name: backups
               persistentVolumeClaim:
                 claimName: backups
