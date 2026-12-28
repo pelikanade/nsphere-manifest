@@ -1,0 +1,28 @@
+# This table exists only in the router Pod's network namespace.
+destroy table inet dn42
+table inet dn42 {
+    set endpoint { type ipv4_addr; }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+    }
+
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iifname "lo" accept
+        ct state established,related accept
+        iifname "eth0" ip saddr @endpoint udp sport 53001 udp dport 53001 accept
+        iifname "wg0" ip6 saddr fd42:2790::e833:0 ip6 daddr fd42:2790::e833:1 tcp dport 179 accept
+        iifname "wg0" ip6 saddr fd00::/8 ip6 daddr { fd42:2790::e833:1, fdec:a476:db6e::1 } icmpv6 type echo-request limit rate 10/second accept
+    }
+
+    chain output {
+        type filter hook output priority filter; policy drop;
+        oifname "lo" accept
+        oifname "eth0" ip daddr { 10.43.0.10, 10.42.0.0/24 } meta l4proto { tcp, udp } th dport 53 accept
+        oifname "eth0" ip daddr @endpoint udp sport 53001 udp dport 53001 accept
+        oifname "wg0" ip6 saddr fd42:2790::e833:1 ip6 daddr fd42:2790::e833:0 tcp dport 179 accept
+        oifname "wg0" ip6 daddr fd00::/8 ct state established,related accept
+        oifname "wg0" ip6 daddr fd00::/8 icmpv6 type echo-request accept
+    }
+}

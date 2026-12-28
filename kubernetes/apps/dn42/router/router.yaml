@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: router
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: router
+  template:
+    metadata:
+      labels:
+        app: router
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: suzume
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: router
+          image: localhost/dn42-router:48zk171f7cihcbznpyapnmzfvakn0pv1
+          imagePullPolicy: Never
+          command: ["/bin/sh", "/config/start.sh"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+              add: [NET_ADMIN]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  wg show wg0 endpoints | awk '$2 ~ /:53001$/ { ok=1 } END { exit !ok }'
+                  birdc -s /run/bird.ctl show status
+            periodSeconds: 15
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  test "$(( $(date +%s) - $(cat /run/refresh) ))" -lt 180
+                  birdc -s /run/bird.ctl show status
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 3
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: identity
+              mountPath: /identity
+              readOnly: true
+            - name: run
+              mountPath: /run
+      volumes:
+        - name: config
+          configMap:
+            name: router
+        - name: identity
+          secret:
+            secretName: asai
+            defaultMode: 256  # 0400
+        - name: run
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi

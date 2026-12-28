@@ -24,6 +24,10 @@
       ...
     }:
     {
+      packages.x86_64-linux.dn42-router = import ./kubernetes/apps/dn42/image.nix {
+        inherit (self.nixosConfigurations.suzume) pkgs;
+      };
+
       nixosConfigurations.suzume = nixpkgs.lib.nixosSystem {
         modules = [
           disko.nixosModules.disko
