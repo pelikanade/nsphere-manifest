@@ -1,0 +1,133 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: misskey
+spec:
+  selector:
+    app: misskey
+  ports:
+    - name: http
+      port: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: misskey
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: misskey
+  template:
+    metadata:
+      labels:
+        app: misskey
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 991
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+          securityContext:
+            runAsUser: 70
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          command:
+            - sh
+            - -ec
+            - until pg_isready -h postgres -U misskey -d misskey; do sleep 3; done
+        # Only Misskey can reach this loopback listener.
+        - name: redis
+          restartPolicy: Always
+          image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+          securityContext:
+            runAsUser: 999
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          args:
+            - redis-server
+            - --bind
+            - 127.0.0.1
+            - --appendonly
+            - "yes"
+            - --save
+            - "300 1"
+          startupProbe:
+            exec:
+              command: [redis-cli, ping]
+            failureThreshold: 30
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: queue
+              mountPath: /data
+      containers:
+        - name: misskey
+          image: misskey/misskey:2026.12.1@sha256:298bf930aa2dda37a44f940adb991c605f13cfb3fc0dcd57933ad2182dd94409
+          securityContext:
+            runAsUser: 991
+            runAsGroup: 991
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          env:
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: misskey
+                  key: database-password
+          ports:
+            - name: http
+              containerPort: 3000
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            failureThreshold: 100
+            periodSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              cpu: "3"
+              memory: 4Gi
+          volumeMounts:
+            - name: config
+              mountPath: /misskey/.config
+              readOnly: true
+            - name: files
+              mountPath: /misskey/files
+      volumes:
+        - name: config
+          secret:
+            secretName: misskey
+            items:
+              - key: default.yml
+                path: default.yml
+        - name: files
+          persistentVolumeClaim:
+            claimName: files
+        - name: queue
+          persistentVolumeClaim:
+            claimName: queue
