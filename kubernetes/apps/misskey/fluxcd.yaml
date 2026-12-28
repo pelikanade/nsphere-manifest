@@ -15,3 +15,22 @@ spec:
   sourceRef:
     kind: GitRepository
     name: nsphere-manifest
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: misskey-public
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: misskey
+    - name: cloudflare-tunnel
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./kubernetes/apps/misskey/public
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: nsphere-manifest

@@ -61,3 +61,12 @@ resource "cloudflare_dns_record" "monitoring" {
   proxied = true
   ttl     = 1
 }
+
+resource "cloudflare_dns_record" "misskey" {
+  zone_id = local.nvirellia_zone_id
+  name    = "misskey.nvirellia.im"
+  type    = "CNAME"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.suzume.id}.cfargotunnel.com"
+  proxied = true
+  ttl     = 1
+}
